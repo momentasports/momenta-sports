@@ -48,15 +48,13 @@ Deno.serve(async (request: Request) => {
     if (!email) throw new Error("MOMENTA_ADMIN_EMAIL is not configured");
     const url = Deno.env.get("SUPABASE_URL")!;
     const publishableKey = readKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-    const secretKey = readKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
     const authClient = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await authClient.auth.signInWithPassword({ email, password });
     if (error || !data.session || !data.user) {
       return Response.json({ error: "Invalid username or password" }, { status: 401, headers });
     }
 
-    const adminClient = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: profile, error: profileError } = await adminClient
+    const { data: profile, error: profileError } = await authClient
       .from("profiles").select("role").eq("id", data.user.id).maybeSingle();
     if (profileError || profile?.role !== "admin") {
       await authClient.auth.signOut({ scope: "local" });

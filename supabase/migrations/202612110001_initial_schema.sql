@@ -10,7 +10,7 @@ create table public.profiles(id uuid primary key references auth.users(id) on de
 create table public.resources(id uuid primary key default gen_random_uuid(),resource_name text not null unique,resource_type text not null,active boolean not null default true);
 insert into public.resources(resource_name,resource_type) values('shared_turf','turf'),('badminton_court','court');
 create table public.bookings(
- id uuid primary key default gen_random_uuid(),booking_reference text not null unique default ('MOM-'||upper(substr(encode(gen_random_bytes(6),'hex'),1,10))),
+ id uuid primary key default gen_random_uuid(),booking_reference text not null unique default ('MOM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))),
  customer_name text not null check(length(customer_name) between 2 and 120),customer_phone text not null check(length(customer_phone) between 7 and 25),customer_email text not null,
  sport text not null check(sport in ('Football','Cricket','Badminton')),resource_id uuid not null references public.resources(id),booking_date date not null,start_time time not null,end_time time not null,
  duration integer not null check(duration>0),shuttle_required boolean,total_amount integer not null check(total_amount>=0),payment_status public.payment_state not null default 'pending',
@@ -31,12 +31,12 @@ create table public.enquiries(id uuid primary key default gen_random_uuid(),cust
 create index enquiries_new_idx on public.enquiries(created_at desc) where status='new';
 create table public.pricing(id uuid primary key default gen_random_uuid(),resource_id uuid not null references public.resources(id),sport text not null,start_time time not null,end_time time not null,rate integer not null check(rate>=0),shuttle_required boolean,active boolean not null default true,check(end_time>start_time));
 insert into public.pricing(resource_id,sport,start_time,end_time,rate,shuttle_required)
-select id,'Football','05:00','17:00',1299,null from resources where resource_name='shared_turf' union all
-select id,'Football','17:00','23:59:59',1499,null from resources where resource_name='shared_turf' union all
-select id,'Cricket','05:00','17:00',1299,null from resources where resource_name='shared_turf' union all
-select id,'Cricket','17:00','23:59:59',1499,null from resources where resource_name='shared_turf' union all
-select id,'Badminton','05:00','23:59:59',399,false from resources where resource_name='badminton_court' union all
-select id,'Badminton','05:00','23:59:59',499,true from resources where resource_name='badminton_court';
+select id,'Football','05:00'::time,'17:00'::time,1299,null::boolean from resources where resource_name='shared_turf' union all
+select id,'Football','17:00'::time,'23:59:59'::time,1499,null::boolean from resources where resource_name='shared_turf' union all
+select id,'Cricket','05:00'::time,'17:00'::time,1299,null::boolean from resources where resource_name='shared_turf' union all
+select id,'Cricket','17:00'::time,'23:59:59'::time,1499,null::boolean from resources where resource_name='shared_turf' union all
+select id,'Badminton','05:00'::time,'23:59:59'::time,399,false from resources where resource_name='badminton_court' union all
+select id,'Badminton','05:00'::time,'23:59:59'::time,499,true from resources where resource_name='badminton_court';
 create table public.packages(id uuid primary key default gen_random_uuid(),name text not null,price integer not null check(price>=0),description text not null default '',benefits jsonb not null default '[]'::jsonb,active boolean not null default true,display_order integer not null default 0,updated_at timestamptz not null default now());
 insert into public.packages(name,price,description,benefits,display_order) values
 ('Football / Cricket Regular',4999,'6 Hours Turf Play','["6 hours turf play"]',1),('Football / Cricket Pro',7999,'10 Hours + 1 Free Hour','["10 hours","1 free hour"]',2),('Badminton Regular',1999,'8 Hours Court Play Without Shuttle','["8 hours court play","Without shuttle"]',3),('Badminton Pro',2999,'12 Hours Court Play With Shuttle','["12 hours court play","With shuttle"]',4),('All-In-One Combo',8999,'8 Hours Turf + 8 Hours Badminton','["8 hours turf","8 hours badminton"]',5);
