@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#102c24">
+  <title>Momenta Admin</title><link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main id="loginView" class="login-screen">
+    <form id="loginForm" class="login-card">
+      <img src="../momenta-logo-cropped.png" alt="Momenta" class="login-logo">
+      <p class="eyebrow">MOMENTA MULTI SPORTS TURF</p><h1>ADMIN<br>ACCESS<span>.</span></h1>
+      <p class="muted">Sign in with the admin account provisioned in Supabase.</p>
+      <label>USERNAME<input name="username" autocomplete="username" required value="admin.momenta"></label>
+      <label>PASSWORD<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary full" type="submit">SIGN IN <span>↗</span></button>
+      <p id="loginError" class="error" aria-live="polite"></p>
+      <small>Admin access is restricted. There is no public sign-up.</small>
+    </form>
+  </main>
+
+  <div id="appView" class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <a class="side-brand" href="../index.html"><img src="../momenta-logo-cropped.png" alt=""><span>MOMENTA<small>ADMIN CONSOLE</small></span></a>
+      <nav class="side-nav" aria-label="Admin navigation">
+        <button class="side-link active" data-page="overview"><i>◫</i> Dashboard</button>
+        <button class="side-link" data-page="bookings"><i>▣</i> Bookings</button>
+        <button class="side-link" data-page="schedule"><i>◷</i> Calendar &amp; walk-ins</button>
+        <button class="side-link" data-page="enquiries"><i>✉</i> Enquiries / Inbox <b id="sideUnread">0</b></button>
+        <button class="side-link" data-page="customers"><i>♙</i> Customers</button>
+        <div class="side-divider"></div>
+        <button class="side-link" data-page="gallery"><i>▧</i> Gallery management</button>
+        <button class="side-link" data-page="packages"><i>◇</i> Monthly packages</button>
+        <button class="side-link" data-page="pricing"><i>₹</i> Pricing &amp; availability</button>
+        <button class="side-link" data-page="settings"><i>⚙</i> Website settings</button>
+        <button class="side-link" data-page="faqs"><i>?</i> FAQs</button>
+      </nav>
+      <button id="logoutButton" class="logout">↗ &nbsp; LOG OUT</button>
+    </aside>
+    <main class="main-content">
+      <header class="admin-topbar"><button id="menuButton" class="icon-button mobile-menu" aria-label="Open menu">☰</button><div><p class="eyebrow">PLAY THE MOMENT.</p><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><button id="messageButton" class="icon-button message-button" aria-label="Open enquiry inbox"><svg viewBox="0 0 24 24"><path d="M4 5h16v12h-9l-5 4v-4H4z"/><path d="M8 9h8M8 13h5"/></svg><span id="unreadBadge" class="badge" hidden>0</span></button><span class="admin-avatar">M</span></div></header>
+      <section id="overviewPage" class="page"></section>
+      <section id="bookingsPage" class="page" hidden></section>
+      <section id="schedulePage" class="page" hidden></section>
+      <section id="enquiriesPage" class="page" hidden></section>
+      <section id="customersPage" class="page" hidden></section>
+      <section id="genericPage" class="page" hidden></section>
+      <div id="toast" role="status" class="toast" hidden></div>
+    </main>
+    <aside id="messageDrawer" class="message-drawer" aria-label="Enquiry inbox" hidden></aside>
+  </div>
+
+  <dialog id="offlineDialog" class="modal"><form id="offlineForm" method="dialog"><div class="modal-head"><div><p class="eyebrow">RESOURCE-SAFE WALK-IN</p><h2>NEW OFFLINE BOOKING</h2></div><button class="close-modal" type="button" data-close="offlineDialog">×</button></div>
+    <div class="form-grid">
+      <label>Customer name<input name="customer_name" required minlength="2"></label><label>Mobile number<input name="customer_phone" type="tel" required></label>
+      <label>Email (optional)<input name="customer_email" type="email"></label><label>Sport<select name="sport" required><option value="Football">Football</option><option value="Cricket">Cricket</option><option value="Badminton">Badminton</option></select></label>
+      <label class="shuttle-field" hidden>Shuttle<select name="shuttle_required"><option value="false">Without shuttle</option><option value="true">With shuttle</option></select></label>
+      <label>Date<input name="booking_date" type="date" required></label><label>Start time<select name="start_time" required></select></label><label>End time<select name="end_time" required></select></label>
+      <label>Total amount (₹)<input name="total_amount" type="number" min="0" step="1" required></label><label>Paid now (₹)<input name="amount_paid" type="number" min="0" step="1" value="0" required></label>
+      <label>Payment method<select name="payment_method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>
+      <label class="span-all">Notes (optional)<textarea name="admin_notes" rows="2"></textarea></label>
+    </div><p class="form-help">Football and Cricket are both booked against the shared turf. The database checks for conflicts before saving.</p><div class="modal-actions"><button class="secondary" type="button" data-close="offlineDialog">Cancel</button><button class="primary" type="submit">SAVE OFFLINE BOOKING</button></div><p class="error" id="offlineError" aria-live="polite"></p>
+  </form></dialog>
+
+  <dialog id="rescheduleDialog" class="modal small-modal"><form id="rescheduleForm" method="dialog"><div class="modal-head"><div><p class="eyebrow">UPDATE RESERVATION</p><h2>CHANGE DATE OR TIME</h2></div><button class="close-modal" type="button" data-close="rescheduleDialog">×</button></div><input name="booking_id" type="hidden"><label>Date<input name="booking_date" type="date" required></label><div class="form-grid"><label>Start<select name="start_time" required></select></label><label>End<select name="end_time" required></select></label></div><div class="modal-actions"><button class="secondary" type="button" data-close="rescheduleDialog">Cancel</button><button class="primary" type="submit">SAVE NEW TIME</button></div><p class="error" id="rescheduleError" aria-live="polite"></p></form></dialog>
+
+  <dialog id="paymentDialog" class="modal small-modal"><form id="paymentForm" method="dialog"><div class="modal-head"><div><p class="eyebrow">PAYMENT RECORD</p><h2>UPDATE AMOUNT PAID</h2></div><button class="close-modal" type="button" data-close="paymentDialog">×</button></div><input name="booking_id" type="hidden"><label>Amount collected to date (₹)<input name="amount_paid" type="number" min="0" step="1" required></label><label>Payment method<select name="payment_method"><option value="online">Online</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label><div class="modal-actions"><button class="secondary" type="button" data-close="paymentDialog">Cancel</button><button class="primary" type="submit">SAVE PAYMENT</button></div><p class="error" id="paymentError" aria-live="polite"></p></form></dialog>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
