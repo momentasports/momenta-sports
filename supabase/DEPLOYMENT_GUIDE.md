@@ -4,12 +4,11 @@
 
 The admin password pasted into the chat must be treated as exposed. Do not reuse it. Create the admin with a new password directly in Supabase Auth. The admin page accepts the username alias `admin.momenta`; the Edge Function maps that alias to the private `MOMENTA_ADMIN_EMAIL` setting and asks Supabase Auth to verify the password. The password is not in website files or database settings.
 
-## 1. Create Supabase project
+## 1. Connect the Supabase project
 
-1. Sign in to Supabase with an account owned by Momenta and create a project.
-2. Select a nearby available region. Save the project reference.
-3. Open **Project Settings → API Keys**. Copy the project URL and browser-safe publishable key into both `public-config.js` and `admin/config.js`.
-4. Never put the Supabase secret/service-role key in either config file, the public repository, or browser code.
+1. Open the Momenta project at `https://supabase.com/dashboard/project/zqcveuuyurwxfjksvzbp` with an account that has project access.
+2. Open **Project Settings → API Keys**. Copy the browser-safe publishable key into `public-config.js` and `admin/config.js`. The project URL is already set to `https://zqcveuuyurwxfjksvzbp.supabase.co`.
+3. Never put the Supabase secret/service-role key in either config file, the public repository, or browser code.
 
 ## 2. Apply database migrations
 
@@ -41,7 +40,7 @@ Install the Supabase CLI, authenticate, link this project, push the migrations, 
 
 ```text
 supabase login
-supabase link --project-ref YOUR_PROJECT_REF
+supabase link --project-ref zqcveuuyurwxfjksvzbp
 supabase db push
 supabase functions deploy
 ```
@@ -64,7 +63,7 @@ Supabase injects the project URL and its secret key into Edge Functions. If sett
 Configure Razorpay to send the `order.paid` webhook event to:
 
 ```text
-https://YOUR_PROJECT_REF.supabase.co/functions/v1/razorpay-webhook
+https://zqcveuuyurwxfjksvzbp.supabase.co/functions/v1/razorpay-webhook
 ```
 
 Set up a recurring Supabase Cron request to `expire-booking-holds` every minute, with `Authorization: Bearer YOUR_MOMENTA_CRON_SECRET`. Availability reads also expire stale holds, but Cron cleans them up even when nobody is browsing.

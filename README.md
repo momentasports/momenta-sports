@@ -8,7 +8,7 @@ Open `index.html` in a browser or serve this folder with any static web server. 
 
 ## Configure production services
 
-Follow [the Supabase and deployment guide](supabase/DEPLOYMENT_GUIDE.md). The public and admin configs contain placeholders until a Supabase project is created. The database migrations and Edge Function implementations are included in this repository; deploy them before connecting a public domain.
+Follow [the Supabase and deployment guide](supabase/DEPLOYMENT_GUIDE.md). The public and admin configs already point to the Momenta Supabase project; add its browser-safe publishable key before using the app. The database migrations and Edge Function implementations are included in this repository; deploy them before enabling bookings.
 
 ## Availability model
 
