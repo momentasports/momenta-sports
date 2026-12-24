@@ -64,15 +64,18 @@ $("#loginForm").addEventListener("submit", async event => {
   const button = $("button[type=submit]", loginForm), form = new FormData(loginForm);
   const errorNode = $("#loginError"); errorNode.textContent = ""; setBusy(button, true, "CHECKING…");
   try {
+    if (String(form.get("username") || "").trim().toLowerCase() !== "momentasports@gmail.com") {
+      throw new Error("Use the Momenta admin email address.");
+    }
     const response = await fetch(`${MOMENTA_SUPABASE_URL}/functions/v1/admin-login`, {
       method: "POST", headers: { "Content-Type": "application/json", apikey: MOMENTA_SUPABASE_PUBLISHABLE_KEY },
-      body: JSON.stringify({ username: form.get("username"), password: form.get("password") })
+      body: JSON.stringify({ username: "admin.momenta", password: form.get("password") })
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Sign-in failed");
     const { error } = await db.auth.setSession({ access_token: payload.session.access_token, refresh_token: payload.session.refresh_token });
     if (error) throw error;
-    loginForm.reset(); setPasswordVisible(false); $("input[name=username]", loginForm).value = "admin.momenta";
+    loginForm.reset(); setPasswordVisible(false);
     await startAdmin();
   } catch (error) { fail(error, errorNode); }
   finally { setBusy(button, false); }
