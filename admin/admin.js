@@ -41,6 +41,15 @@ async function startAdmin() {
 }
 function showLogin(message = "") { $("#appView").hidden = true; $("#loginView").hidden = false; $("#loginError").textContent = message; }
 
+function setPasswordVisible(visible) {
+  const input = $("#adminPassword"), button = $("#togglePassword");
+  input.type = visible ? "text" : "password";
+  button.textContent = visible ? "HIDE" : "SHOW";
+  button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+  button.setAttribute("aria-pressed", String(visible));
+}
+$("#togglePassword").addEventListener("click", () => setPasswordVisible($("#adminPassword").type === "password"));
+
 if (MOMENTA_SUPABASE_URL.includes("YOUR_PROJECT_REF") || MOMENTA_SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE")) {
   $("#loginError").textContent = "Admin backend not configured yet. Add the Supabase URL and publishable key in admin/config.js, then deploy the Supabase functions and migrations.";
 } else {
@@ -63,7 +72,7 @@ $("#loginForm").addEventListener("submit", async event => {
     if (!response.ok) throw new Error(payload.error || "Sign-in failed");
     const { error } = await db.auth.setSession({ access_token: payload.session.access_token, refresh_token: payload.session.refresh_token });
     if (error) throw error;
-    loginForm.reset(); $("input[name=username]", loginForm).value = "admin.momenta";
+    loginForm.reset(); setPasswordVisible(false); $("input[name=username]", loginForm).value = "admin.momenta";
     await startAdmin();
   } catch (error) { fail(error, errorNode); }
   finally { setBusy(button, false); }

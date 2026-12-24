@@ -13,7 +13,11 @@
       <p class="eyebrow">MOMENTA MULTI SPORTS TURF</p><h1>ADMIN<br>ACCESS<span>.</span></h1>
       <p class="muted">Sign in with the admin account provisioned in Supabase.</p>
       <label>USERNAME<input name="username" autocomplete="username" required value="admin.momenta"></label>
-      <label>PASSWORD<input name="password" type="password" autocomplete="current-password" required></label>
+      <label for="adminPassword">PASSWORD</label>
+      <div class="password-field">
+        <input id="adminPassword" name="password" type="password" autocomplete="current-password" required>
+        <button id="togglePassword" type="button" aria-label="Show password" aria-pressed="false">SHOW</button>
+      </div>
       <button class="primary full" type="submit">SIGN IN <span>↗</span></button>
       <p id="loginError" class="error" aria-live="polite"></p>
       <small>Admin access is restricted. There is no public sign-up.</small>
