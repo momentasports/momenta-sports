@@ -51,7 +51,8 @@ if (MOMENTA_SUPABASE_URL.includes("YOUR_PROJECT_REF") || MOMENTA_SUPABASE_PUBLIS
 $("#loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   if (!db) return;
-  const button = $("button[type=submit]", event.currentTarget), form = new FormData(event.currentTarget);
+  const loginForm = event.currentTarget;
+  const button = $("button[type=submit]", loginForm), form = new FormData(loginForm);
   const errorNode = $("#loginError"); errorNode.textContent = ""; setBusy(button, true, "CHECKING…");
   try {
     const response = await fetch(`${MOMENTA_SUPABASE_URL}/functions/v1/admin-login`, {
@@ -62,7 +63,7 @@ $("#loginForm").addEventListener("submit", async event => {
     if (!response.ok) throw new Error(payload.error || "Sign-in failed");
     const { error } = await db.auth.setSession({ access_token: payload.session.access_token, refresh_token: payload.session.refresh_token });
     if (error) throw error;
-    event.currentTarget.reset(); $("input[name=username]", event.currentTarget).value = "admin.momenta";
+    loginForm.reset(); $("input[name=username]", loginForm).value = "admin.momenta";
     await startAdmin();
   } catch (error) { fail(error, errorNode); }
   finally { setBusy(button, false); }
