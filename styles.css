@@ -40,3 +40,25 @@
 
 /* Keep the navigation in Momenta's original dark green. */
 .topbar,.topbar.scrolled{background:var(--green);color:var(--white)}
+
+.sport-card b{font-size:clamp(18px,2vw,22px);line-height:1.2}
+@media(max-width:900px){
+  .booking-form{grid-row:1}
+  .summary-card{grid-row:2}
+}
+@media(max-width:768px){
+  .hero-content{align-self:stretch;padding:100px 5% 28px}
+  .hero .eyebrow,.hero h1,.hero-copy,.hero-actions,.hero-meta{margin-left:0;margin-right:0}
+  .hero h1{font-size:clamp(46px,12vw,78px)}
+  .hero-copy{font-size:15px;line-height:1.65}
+  .hero-photo{aspect-ratio:1.6}
+  .hero-photo img{object-position:58% center}
+  .hero-stamp{right:5%;bottom:12px;text-shadow:0 1px 5px #000}
+}
+@media(max-width:480px){
+  .hero-content{padding-top:94px}
+  .hero-photo{aspect-ratio:1.4}
+  .sport-cards{gap:10px;padding-left:0}
+  .sport-card{min-width:0}
+  .sport-card b{font-size:clamp(16px,4.5vw,20px)}
+}
