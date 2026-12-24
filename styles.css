@@ -37,3 +37,6 @@
 .hero-content{grid-column:1;grid-row:1;z-index:2}
 .hero-stamp{z-index:2}
 @media(max-width:768px){.hero-photo{position:relative;inset:auto;grid-column:auto;grid-row:auto;width:100%;height:auto;aspect-ratio:1.55;z-index:0}.hero-shade{display:none}}
+
+/* Keep the navigation in Momenta's original dark green. */
+.topbar,.topbar.scrolled{background:var(--green);color:var(--white)}
