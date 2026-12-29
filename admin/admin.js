@@ -7,8 +7,12 @@ const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, c => ({ "&"
 const dateFmt = value => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const timeFmt = value => { if (!value) return "—"; const [h, m] = String(value).slice(0, 5).split(":").map(Number); if (h === 24) return "12:00 AM"; return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const money = value => `₹${Number(value || 0).toLocaleString("en-IN")}`;
-const dayISO = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
-const todayISO = dayISO(new Date());
+const indiaDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+const indiaToday = () => {
+  const parts = Object.fromEntries(indiaDayFormat.formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
+let todayISO = indiaToday();
 let db = null, currentBookings = [], currentEnquiries = [], currentBlocks = [], currentPricing = [], currentPage = "overview", toastTimer;
 
 function toast(message, isError = false) {
@@ -296,4 +300,18 @@ async function cancelBooking(b){if(!confirm(`Cancel ${b.booking_reference}? The 
 for(const id of ["offlineDialog","rescheduleDialog","paymentDialog"]) $$("[data-close="+id+"]").forEach(b=>b.addEventListener("click",()=>$("#"+id).close()));
 
 const adminDateInput=$("#offlineForm [name=booking_date]");adminDateInput.min=todayISO;$("#blockForm [name=booking_date]")?.setAttribute("min",todayISO);
+function syncAdminDay() {
+  const next = indiaToday(); if (next === todayISO) return;
+  const previous = todayISO; todayISO = next;
+  for (const input of $$("[name=booking_date]")) {
+    input.min = next;
+    if (!input.value || input.value === previous || input.value < next) input.value = next;
+  }
+  const calendar = $("#calendarDate");
+  if (calendar?.value === previous) { calendar.value = next; renderDay(); }
+  if (currentPage === "overview" && !$("#appView").hidden) renderCurrentPage();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncAdminDay(); });
+window.addEventListener("focus", syncAdminDay);
+window.setInterval(syncAdminDay, 60000);
 for(const dialog of $$('dialog')) dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
