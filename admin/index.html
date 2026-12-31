@@ -60,7 +60,7 @@
     <div class="form-grid">
       <label>Customer name<input name="customer_name" required minlength="2"></label><label>Mobile number<input name="customer_phone" type="tel" required></label>
       <label>Customer email<input name="customer_email" type="email" required></label><label>Sport<select name="sport" required><option value="Football">Football</option><option value="Cricket">Cricket</option><option value="Badminton">Badminton</option></select></label>
-      <label class="shuttle-field" hidden>Shuttle<select name="shuttle_required"><option value="false">Without shuttle</option><option value="true">With shuttle</option></select></label>
+      <label id="offlineRacketField" hidden>Racket pair (+₹100/hour)<input name="racket_required" type="checkbox"></label><label class="shuttle-field" hidden>Shuttle<select name="shuttle_required"><option value="false">Without shuttle</option><option value="true">With shuttle</option></select></label>
       <label>Date<input name="booking_date" type="date" required></label><label>Start time<select name="start_time" required></select></label><label>End time<select name="end_time" required></select></label>
       <label>Total amount (₹)<input name="total_amount" type="number" min="0" step="1" required></label><label>Paid now (₹)<input name="amount_paid" type="number" min="0" step="1" value="0" required></label>
       <label>Payment method<select name="payment_method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>

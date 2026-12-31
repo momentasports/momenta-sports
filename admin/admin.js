@@ -1,3 +1,4 @@
+import "../supabase/functions/_shared/booking-pricing.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { MOMENTA_SUPABASE_URL, MOMENTA_SUPABASE_PUBLISHABLE_KEY } from "./config.js";
 
@@ -90,7 +91,7 @@ async function reloadAll() {
     db.from("bookings").select("*,resources(resource_name)").order("booking_date", { ascending: false }).limit(1000),
     db.from("enquiries").select("*").order("created_at", { ascending: false }).limit(500),
     db.from("blocked_slots").select("*,resources(resource_name)").order("booking_date", { ascending: true }),
-    db.from("pricing").select("resource_id,sport,start_time,end_time,rate,shuttle_required,active,resources(resource_name)").eq("active",true)
+    db.from("pricing").select("resource_id,sport,start_time,end_time,rate,multi_hour_rate,shuttle_required,active,resources(resource_name)").eq("active",true)
   ]);
   const err = bookings.error || enquiries.error || blocks.error || pricing.error; if (err) throw err;
   currentBookings = bookings.data || []; currentEnquiries = enquiries.data || []; currentBlocks = blocks.data || []; currentPricing=pricing.data||[];
@@ -245,8 +246,8 @@ async function renderGeneric(page) {
       $("#packageNew").onsubmit=addPackage;$$('[data-save-package]').forEach(b=>b.onclick=()=>savePackage(b.dataset.savePackage));$$('[data-delete-package]').forEach(b=>b.onclick=()=>deleteRow("packages",b.dataset.deletePackage));return;
     }
     if(page==="pricing"){
-      const {data,error}=await db.from("pricing").select("*,resources(resource_name)").order("sport").order("start_time");if(error)throw error;
-      host.innerHTML=`<div class="page-heading"><div><h3>Pricing &amp; availability</h3><p>Football and Cricket prices apply to the shared turf. Badminton rates are separate by shuttle choice.</p></div></div><div class="panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>RESOURCE</th><th>SPORT</th><th>FROM</th><th>UNTIL</th><th>SHUTTLE</th><th>₹ / HOUR</th><th>ACTIVE</th><th>ACTION</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${x.resources?.resource_name==="shared_turf"?"Shared Turf":"Badminton Court"}</td><td>${escapeHtml(x.sport)}</td><td>${timeFmt(x.start_time)}</td><td>${timeFmt(x.end_time)}</td><td>${x.shuttle_required===null?"—":x.shuttle_required?"Yes":"No"}</td><td><input data-rate="rate" type="number" min="0" value="${x.rate}" data-id="${x.id}"></td><td><input data-rate="active" type="checkbox" ${x.active?"checked":""} data-id="${x.id}"></td><td><button class="small-action" data-save-price="${x.id}">SAVE</button></td></tr>`).join("")}</tbody></table></div></div>`;
+      const {data,error}=await db.from("pricing").select("*,resources(resource_name)").eq("active",true).order("sport").order("start_time");if(error)throw error;
+      host.innerHTML=`<div class="page-heading"><div><h3>Pricing &amp; availability</h3><p>Football and Cricket prices apply to the shared turf. Turf discounts apply from two hours. Badminton add-ons are charged separately.</p></div></div><div class="panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>RESOURCE</th><th>SPORT</th><th>FROM</th><th>UNTIL</th><th>₹ / HOUR</th><th>₹ / HOUR (2+)</th><th>ACTIVE</th><th>ACTION</th></tr></thead><tbody>${(data||[]).map(x=>`<tr><td>${x.resources?.resource_name==="shared_turf"?"Shared Turf":"Badminton Court"}</td><td>${escapeHtml(x.sport)}</td><td>${timeFmt(x.start_time)}</td><td>${timeFmt(x.end_time)}</td><td><input data-rate="rate" type="number" min="0" value="${x.rate}" data-id="${x.id}"></td><td><input data-rate="multi" type="number" min="0" value="${x.multi_hour_rate??""}" data-id="${x.id}" ${x.multi_hour_rate===null?"disabled":""}></td><td><input data-rate="active" type="checkbox" ${x.active?"checked":""} data-id="${x.id}"></td><td><button class="small-action" data-save-price="${x.id}">SAVE</button></td></tr>`).join("")}</tbody></table></div></div>`;
       $$('[data-save-price]').forEach(b=>b.onclick=()=>savePrice(b.dataset.savePrice));return;
     }
     if(page==="faqs"){
@@ -267,7 +268,7 @@ async function uploadGallery(e){e.preventDefault();const f=e.currentTarget,d=new
 async function deleteGallery(id){const row=await db.from("gallery").select("storage_path").eq("id",id).maybeSingle();if(row.error)return fail(row.error);if(!confirm("Delete this gallery image? It will be removed from Storage and the gallery."))return;if(row.data?.storage_path){const {error}=await db.storage.from("momenta-gallery").remove([row.data.storage_path]);if(error)return fail(error);}await deleteRow("gallery",id);}
 async function addPackage(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));const {error}=await db.from("packages").insert({name:d.name,price:Number(d.price),description:d.description||"",benefits:d.description?[d.description]:[],display_order:currentBookings.length,active:true});if(error)return fail(error);toast("Package added.");await renderGeneric("packages");}
 async function savePackage(id){const val=f=>{const x=$(`[data-id="${id}"][data-f="${f}"]`);return x.type==="checkbox"?x.checked:f==="price"||f==="display_order"?Number(x.value):x.value};const {error}=await db.from("packages").update({name:val("name"),price:val("price"),description:val("description"),display_order:val("display_order"),active:val("active"),benefits:val("description")?[val("description")]:[]}).eq("id",id);if(error)return fail(error);toast("Package saved.");}
-async function savePrice(id){const rate=Number($(`[data-rate="rate"][data-id="${id}"]`).value),active=$(`[data-rate="active"][data-id="${id}"]`).checked;const {error}=await db.from("pricing").update({rate,active}).eq("id",id);if(error)return fail(error);toast("Pricing updated.");await reloadAll();}
+async function savePrice(id){const rate=Number($(`[data-rate="rate"][data-id="${id}"]`).value),active=$(`[data-rate="active"][data-id="${id}"]`).checked;const multiField=$(`[data-rate="multi"][data-id="${id}"]`),multi_hour_rate=multiField.disabled?null:Number(multiField.value);const {error}=await db.from("pricing").update({rate,multi_hour_rate,active}).eq("id",id);if(error)return fail(error);toast("Pricing updated.");await reloadAll();}
 async function addFaq(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));const {error}=await db.from("faqs").insert({question:d.question,answer:d.answer,display_order:Number(d.display_order)||0,active:true});if(error)return fail(error);toast("FAQ added.");await renderGeneric("faqs");}
 async function saveFaq(id){const value=f=>{const e=$(`[data-faq="${f}"][data-id="${id}"]`);return e.type==="checkbox"?e.checked:f==="display_order"?Number(e.value):e.value};const {error}=await db.from("faqs").update({question:value("question"),answer:value("answer"),active:value("active"),display_order:value("display_order")}).eq("id",id);if(error)return fail(error);toast("FAQ saved.");}
 async function addSetting(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));try{const value=JSON.parse(d.setting_value);const {error}=await db.from("website_settings").insert({setting_key:d.setting_key,setting_value:value});if(error)throw error;toast("Setting added.");await renderGeneric("settings");}catch(error){fail(error);}}
@@ -275,20 +276,37 @@ async function saveSetting(id){const field=$(`[data-setting="value"][data-id="${
 async function deleteRow(table,id){if(!confirm(`Delete this ${table.slice(0,-1)} record?`))return;const {error}=await db.from(table).delete().eq("id",id);if(error)return fail(error);toast("Record deleted.");await renderGeneric(currentPage);}
 
 function openOffline() {
-  const form=$("#offlineForm"); form.reset(); form.booking_date.value=todayISO; form.start_time.value="17:00"; form.end_time.value="18:00"; form.amount_paid.value="0"; $(".shuttle-field").hidden=true; $("#offlineError").textContent="";
+  const form=$("#offlineForm"); form.reset(); form.booking_date.value=todayISO; form.start_time.value="17:00"; form.end_time.value="18:00"; form.amount_paid.value="0"; $(".shuttle-field").hidden=true; $("#offlineRacketField").hidden=true; $("#offlineError").textContent="";
   $("#offlineDialog").showModal(); updateOfflinePrice();
 }
 for(const name of ["start_time","end_time"]) for(const target of [$("#offlineForm [name="+name+"]"),$("#rescheduleForm [name="+name+"]")]) makeTimeOptions(target,name==="start_time"?"17:00":"18:00");
-$("#offlineForm [name=sport]").addEventListener("change",e=>{$(".shuttle-field").hidden=e.target.value!=="Badminton"; updateOfflinePrice()});
+$("#offlineForm [name=sport]").addEventListener("change",e=>{$(".shuttle-field").hidden=e.target.value!=="Badminton"; $("#offlineRacketField").hidden=e.target.value!=="Badminton"; updateOfflinePrice()});
 $("#offlineForm [name=shuttle_required]").addEventListener("change",updateOfflinePrice);
 $("#offlineForm [name=booking_date]").addEventListener("change",updateOfflinePrice);
 $("#offlineForm [name=start_time]").addEventListener("change",updateOfflinePrice);
 $("#offlineForm [name=end_time]").addEventListener("change",updateOfflinePrice);
-function updateOfflinePrice(){const form=$("#offlineForm");if(!form)return;const sport=form.sport.value,start=Number(String(form.start_time.value).slice(0,2)),end=Number(String(form.end_time.value).slice(0,2)),resource=sport==="Badminton"?"badminton_court":"shared_turf",shuttle=sport==="Badminton"?form.shuttle_required.value==="true":null;let total=0;for(let h=start;h<end;h++){const at=`${String(h).padStart(2,"0")}:00:00`;const price=currentPricing.find(x=>x.resources?.resource_name===resource&&x.sport===sport&&x.shuttle_required===shuttle&&x.start_time<=at&&x.end_time>at);total+=Number(price?.rate??(sport==="Badminton"?(shuttle?499:399):(h>=17?1499:1299)));}if(end>start)form.total_amount.value=total;}
+function updateOfflinePrice(){
+ const form=$("#offlineForm");if(!form)return;
+ const sport=form.sport.value,start=Number(String(form.start_time.value).slice(0,2)),end=Number(String(form.end_time.value).slice(0,2));
+ const hours=Array.from({length:Math.max(0,end-start)},(_,i)=>start+i);
+ if(!hours.length)return;
+ try {
+  const prices=currentPricing.map(p=>({...p}));
+  const quote=MomentaPricing.quote({sport,hours,racket:sport==="Badminton"&&form.racket_required.checked,shuttle:sport==="Badminton"&&form.shuttle_required.value==="true"},prices);
+  form.total_amount.value=quote.total;
+ } catch { form.total_amount.value=""; }
+}
+$("#offlineForm [name=racket_required]").addEventListener("change",updateOfflinePrice);
 function openReschedule(b){const f=$("#rescheduleForm");f.booking_id.value=b.id;f.booking_date.value=b.booking_date;makeTimeOptions(f.start_time,b.start_time);makeTimeOptions(f.end_time,b.end_time);$("#rescheduleError").textContent="";$("#rescheduleDialog").showModal();}
 function openPayment(b){const f=$("#paymentForm");f.booking_id.value=b.id;f.amount_paid.value=b.amount_paid||0;f.payment_method.value=b.payment_method||"online";$("#paymentError").textContent="";$("#paymentDialog").showModal();}
 $("#offlineForm").addEventListener("submit",async event=>{event.preventDefault();const f=event.currentTarget,d=new FormData(f),btn=$("button[type=submit]",f),err=$("#offlineError");err.textContent="";setBusy(btn,true);
-  try{const sport=d.get("sport");const args={p_customer_name:d.get("customer_name"),p_customer_phone:d.get("customer_phone"),p_customer_email:d.get("customer_email"),p_sport:sport,p_booking_date:d.get("booking_date"),p_start_time:d.get("start_time"),p_end_time:d.get("end_time"),p_total_amount:Number(d.get("total_amount")),p_amount_paid:Number(d.get("amount_paid")),p_payment_method:d.get("payment_method"),p_shuttle_required:sport==="Badminton"?d.get("shuttle_required")==="true":null,p_admin_notes:d.get("admin_notes")};const {data,error}=await db.rpc("admin_create_offline_booking",args);if(error)throw error;$("#offlineDialog").close();await reloadAll();toast(`Walk-in saved: ${data?.[0]?.booking_reference||"booking"}`)}catch(e){fail(e,err)}finally{setBusy(btn,false)}
+  try{const sport=d.get("sport");const args={p_customer_name:d.get("customer_name"),p_customer_phone:d.get("customer_phone"),p_customer_email:d.get("customer_email"),p_sport:sport,p_booking_date:d.get("booking_date"),p_start_time:d.get("start_time"),p_end_time:d.get("end_time"),p_total_amount:Number(d.get("total_amount")),p_amount_paid:Number(d.get("amount_paid")),p_payment_method:d.get("payment_method"),p_shuttle_required:sport==="Badminton"?d.get("shuttle_required")==="true":null,p_admin_notes:d.get("admin_notes")};const {data,error}=await db.rpc("admin_create_offline_booking",args);if(error)throw error;
+ const id=data?.[0]?.id;
+ if(id&&sport==="Badminton"&&d.get("racket_required")){
+   const {error:detailError}=await db.from("bookings").update({racket_required:true}).eq("id",id);
+   if(detailError)toast("Booking saved. Racket detail could not be recorded.");
+ }
+ $("#offlineDialog").close();await reloadAll();toast(`Walk-in saved: ${data?.[0]?.booking_reference||"booking"}`)}catch(e){fail(e,err)}finally{setBusy(btn,false)}
 });
 $("#rescheduleForm").addEventListener("submit",async event=>{event.preventDefault();const f=event.currentTarget,d=new FormData(f),btn=$("button[type=submit]",f),err=$("#rescheduleError");err.textContent="";setBusy(btn,true);
  try{const {error}=await db.rpc("admin_reschedule_booking",{p_booking_id:d.get("booking_id"),p_booking_date:d.get("booking_date"),p_start_time:d.get("start_time"),p_end_time:d.get("end_time")});if(error)throw error;$("#rescheduleDialog").close();await reloadAll();toast("Booking date and time updated.")}catch(e){fail(e,err)}finally{setBusy(btn,false)}

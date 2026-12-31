@@ -9,6 +9,7 @@ function showBookingForm(message = '') {
   bookingForm.hidden = false;
   bookingResult.hidden = true;
   $('#dialogSummary').hidden = false;
+  $('.bill-breakdown').hidden = false;
   $('.dialog-copy').hidden = false;
   bookingStatus.textContent = message;
   if (!bookingDialog.open) bookingDialog.showModal();
@@ -19,6 +20,7 @@ function showBookingResult(title, message) {
   bookingForm.hidden = true;
   bookingResult.hidden = false;
   $('#dialogSummary').hidden = true;
+  $('.bill-breakdown').hidden = true;
   $('.dialog-copy').hidden = true;
   $('#bookingResultTitle').textContent = title;
   $('#bookingResultDetails').textContent = message;
@@ -28,8 +30,9 @@ function showBookingResult(title, message) {
 }
 
 $('#continueBooking').onclick = () => {
-  $('#dialogSummary').innerHTML = $('#summaryDetails').innerHTML +
-    '<div class="summary-row"><span>Estimated total</span><b>' + $('#summaryTotal').textContent + '</b></div>';
+  $('#dialogSummary').innerHTML = $('#summaryDetails').innerHTML;
+  const quote = quoteSelection();
+  renderBill(quote.lines, quote.total);
   showBookingForm();
 };
 $$('[data-close-booking]').forEach(button => button.addEventListener('click', () => bookingDialog.close()));
@@ -64,7 +67,8 @@ bookingForm.addEventListener('submit', async event => {
       name: details.name, phone: details.phone, email: details.email, sport, date: isoDate(date),
       start_time: String(start).padStart(2, '0') + ':00:00',
       end_time: String(end).padStart(2, '0') + ':00:00',
-      shuttle_required: state.resource === 'badminton_court' ? state.shuttle : null
+      shuttle_required: state.resource === 'badminton_court' ? state.shuttle === true : null,
+      racket_required: state.resource === 'badminton_court' && state.racket
     };
     const selection = JSON.stringify(payload);
     let order = pendingCheckout?.selection === selection &&
@@ -78,8 +82,14 @@ bookingForm.addEventListener('submit', async event => {
       if (!response.ok) throw new Error(order.error || 'Selected slot is no longer available.');
       pendingCheckout = { selection, order };
     }
-    $('#dialogSummary').querySelector('.summary-row:last-child b').textContent =
-      '₹' + (order.amount / 100).toLocaleString('en-IN');
+    if (order.price_breakdown) {
+      const changed = displayedBillTotal !== order.amount / 100;
+      renderBill(order.price_breakdown, order.amount / 100);
+      if (changed) {
+        bookingStatus.textContent = 'The price has updated. Review the bill and continue again to pay.';
+        return;
+      }
+    }
 
     // Closing the form while the order is preparing should cancel opening checkout.
     if (!bookingDialog.open) return;

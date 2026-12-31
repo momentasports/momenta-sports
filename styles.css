@@ -111,3 +111,15 @@
   .booking-dialog-head { padding: 18px 20px 10px; }
   .booking-dialog-body { padding: 14px 20px 22px; }
 }
+
+.session-options[hidden], .session-options [hidden] { display: none !important; }
+.session-options { margin: 18px 0; padding: 16px 0; border-block: 1px solid #ffffff35; }
+.session-options p { margin: 0 0 10px; font-size: 12px; color: #d0dcd4; }
+.session-options .choice-pills button { color: #e8f1e9; border-color: #ffffff50; }
+.session-options .choice-pills button.active { color: var(--green); background: var(--lime); }
+.session-options label { display: flex; align-items: center; gap: 10px; min-height: 42px; color: #fff; font-size: 14px; cursor: pointer; }
+.session-options input { width: 18px; height: 18px; accent-color: var(--lime); }
+.bill-breakdown { margin: 16px 0 22px; padding: 14px; border: 1px solid var(--line); }
+.bill-breakdown h3 { margin: 0 0 8px; font-size: 16px; }
+.bill-breakdown .summary-row { gap: 12px; }
+.bill-total { font-weight: 700; color: var(--green); }
