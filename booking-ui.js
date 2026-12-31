@@ -37,10 +37,10 @@ function updateSummary() {
   const turf = state.resource === 'shared_turf';
   const sport = turf ? (state.sport || 'Turf') : 'Badminton';
   const complete = state.resource && state.date && state.slots.length && (!turf || state.sport);
-  $('#summaryTitle').textContent = state.resource ? sport + ' session' : 'Build your game.';
+  $('#summaryTitle').textContent = state.resource ? sport + ' session' : 'Booking summary.';
   $('#summaryHint').textContent = state.resource
-    ? 'Choose your session options and review your estimate.'
-    : 'Select a court, date and time to see your booking summary.';
+    ? 'Review your selection and estimated charges.'
+    : 'Select a court, date and time to view your booking estimate.';
   const details = $('#summaryDetails');
   details.replaceChildren();
   $('#summaryTotal').textContent = '₹—';
@@ -72,11 +72,28 @@ function renderBill(lines, total) {
   bill.replaceChildren();
   for (const line of lines) {
     const row = document.createElement('div');
-    row.className = 'summary-row';
-    const label = document.createElement('span'), amount = document.createElement('b');
-    label.textContent = line.label + ' · ' + line.quantity + ' × ' + moneyINR(line.rate);
+    row.className = 'bill-line';
+    const description = document.createElement('div');
+    const label = document.createElement('strong'), unit = document.createElement('span'), amount = document.createElement('b');
+    const names = {
+      'Turf court time': 'Turf booking',
+      'Badminton court time': 'Badminton court booking',
+      'Racket pair': 'Racket pair',
+      'Shuttle': 'Shuttle'
+    };
+    label.textContent = names[line.label] || line.label;
+    unit.textContent = line.quantity + (line.quantity === 1 ? ' hour' : ' hours') + ' at ' + moneyINR(line.rate) + ' per hour';
     amount.textContent = moneyINR(line.amount);
-    row.append(label, amount); bill.append(row);
+    description.append(label, unit); row.append(description, amount); bill.append(row);
+  }
+  const notice = $('#billSavings');
+  notice.hidden = state.resource !== 'shared_turf';
+  if (!notice.hidden) {
+    const standardTotal = state.slots.reduce((sum, hour) => sum + currentPrice(hour), 0);
+    const saving = standardTotal - total;
+    notice.textContent = state.slots.length >= 2 && saving > 0
+      ? 'Turf discount applied for a booking of two hours or more. You save ' + moneyINR(saving) + ' compared with the standard hourly rates.'
+      : 'Turf bookings of two hours or more qualify for a reduced hourly rate.';
   }
   $('#billTotal').textContent = moneyINR(total);
 }

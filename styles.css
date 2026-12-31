@@ -123,3 +123,80 @@
 .bill-breakdown h3 { margin: 0 0 8px; font-size: 16px; }
 .bill-breakdown .summary-row { gap: 12px; }
 .bill-total { font-weight: 700; color: var(--green); }
+
+/* Booking review uses high-contrast text throughout. */
+.booking-dialog { color: #142e25; }
+.booking-dialog .dialog-copy { color: #35483e; line-height: 1.55; font-size: 14px; }
+.booking-dialog .dialog-summary {
+  padding: 16px;
+  background: #e7ede5;
+  color: #142e25;
+}
+.booking-dialog .dialog-summary h3,
+.booking-dialog .contact-heading,
+.booking-dialog .bill-breakdown h3 {
+  color: #142e25;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+.booking-dialog .dialog-summary .summary-row,
+.booking-dialog .dialog-summary .summary-row:last-child {
+  background: transparent;
+  color: #253d31;
+  border: 0;
+  border-bottom: 1px solid #bac9bc;
+  padding: 8px 0;
+  margin: 0;
+  font-size: 14px;
+}
+.booking-dialog .dialog-summary .summary-row:last-child { border-bottom: 0; }
+.booking-dialog .dialog-summary .summary-row span,
+.booking-dialog .dialog-summary .summary-row:last-child span { color: #35483e; }
+.booking-dialog .dialog-summary .summary-row b,
+.booking-dialog .dialog-summary .summary-row:last-child b { color: #142e25; font-size: 14px; }
+.booking-dialog .bill-breakdown {
+  background: #fff;
+  color: #142e25;
+  border: 1px solid #b7c7ba;
+  padding: 16px;
+}
+.bill-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d3ddd4;
+  color: #142e25;
+  font-size: 15px;
+}
+.bill-line strong, .bill-line span { display: block; }
+.bill-line span { color: #35483e; font-size: 13px; margin-top: 3px; }
+.bill-line b { white-space: nowrap; }
+.bill-savings {
+  background: #e6f1e5;
+  color: #21432c;
+  border-left: 3px solid #39724b;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.booking-dialog .bill-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: #102c24;
+  color: #fff;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+.booking-dialog .bill-total b { color: #e1fa54; }
+.booking-dialog label { color: #30483b; font-size: 11px; }
+.booking-dialog input {
+  color: #142e25;
+  border-color: #899c8d;
+  font-size: 16px;
+}
+.booking-dialog input:focus { border-color: #285b3a; }

@@ -30,7 +30,7 @@ function showBookingResult(title, message) {
 }
 
 $('#continueBooking').onclick = () => {
-  $('#dialogSummary').innerHTML = $('#summaryDetails').innerHTML;
+  $('#dialogSummary').innerHTML = '<h3>Booking details</h3>' + $('#summaryDetails').innerHTML;
   const quote = quoteSelection();
   renderBill(quote.lines, quote.total);
   showBookingForm();
@@ -86,7 +86,7 @@ bookingForm.addEventListener('submit', async event => {
       const changed = displayedBillTotal !== order.amount / 100;
       renderBill(order.price_breakdown, order.amount / 100);
       if (changed) {
-        bookingStatus.textContent = 'The price has updated. Review the bill and continue again to pay.';
+        bookingStatus.textContent = 'The price has changed. Please review the updated breakdown before proceeding.';
         return;
       }
     }
@@ -120,7 +120,7 @@ bookingForm.addEventListener('submit', async event => {
           setTimeout(() => showBookingResult('Booking confirmed', [
             'Booking reference: ' + verified.booking_reference, 'Sport: ' + sport,
             'Date: ' + date.toLocaleDateString('en-IN'), 'Time: ' + fmtTime(start) + ' – ' + fmtTime(end),
-            'Duration: ' + duration + ' hour(s)', 'Amount paid: ₹' + (order.amount / 100).toLocaleString('en-IN'),
+            'Duration: ' + duration + (duration === 1 ? ' hour' : ' hours'), 'Amount paid: ₹' + (order.amount / 100).toLocaleString('en-IN'),
             '', 'A confirmation email will be sent to ' + details.email + '.'
           ].join('\n')), 100);
         } catch (error) {
@@ -131,8 +131,8 @@ bookingForm.addEventListener('submit', async event => {
       modal: { ondismiss: () => {
         checkoutBusy = false;
         button.disabled = false;
-        button.textContent = 'CONTINUE TO PAYMENT ↗';
-        showBookingForm(paymentFailure || 'Checkout closed. Your temporary hold expires automatically.');
+        button.textContent = 'PROCEED TO PAYMENT ↗';
+        showBookingForm(paymentFailure || 'Payment was cancelled. Your temporary reservation will expire automatically.');
       } }
     });
     checkout.on('payment.failed', failure => {
@@ -144,6 +144,6 @@ bookingForm.addEventListener('submit', async event => {
   } finally {
     checkoutBusy = false;
     button.disabled = false;
-    button.textContent = 'CONTINUE TO PAYMENT ↗';
+    button.textContent = 'PROCEED TO PAYMENT ↗';
   }
 });
