@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.expire-booking-holds]
 verify_jwt = false
+
+[functions.send-booking-emails]
+verify_jwt = false
