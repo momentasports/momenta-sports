@@ -7,6 +7,7 @@ const publicFiles = [
   "index.html",
   "styles.css",
   "app.js",
+  "booking-checkout.js",
   "public-config.js",
   "momenta-logo.png",
   "momenta-logo-cropped.png",
