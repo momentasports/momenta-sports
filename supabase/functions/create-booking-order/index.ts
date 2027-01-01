@@ -26,6 +26,7 @@ Deno.serve(async req=>{
   const {data:hold,error:holdError}=await supabase.rpc("create_booking_hold",{p_name:name,p_phone:phone,p_email:email,p_sport:sport,p_date:date,p_start:start,p_end:end,p_shuttle:shuttle??null,p_amount:total});
   if(holdError){
    if(holdError.message?.includes("selected slots"))throw new Error("This time is no longer available. Please select another slot.");
+   if(holdError.message?.includes("already started"))throw new Error("This time has already started. Please select a later slot.");
    throw holdError;
   }
   bookingId=hold?.[0]?.booking_id;if(!bookingId)throw new Error("Booking hold could not be created");

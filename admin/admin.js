@@ -87,14 +87,15 @@ $("#loginForm").addEventListener("submit", async event => {
 });
 
 async function reloadAll() {
-  const [bookings, enquiries, blocks, pricing] = await Promise.all([
-    db.from("bookings").select("*,resources(resource_name)").order("booking_date", { ascending: false }).limit(1000),
+  const [bookings, attempts, enquiries, blocks, pricing] = await Promise.all([
+    db.from("bookings").select("*,resources(resource_name)").eq("booking_status","confirmed").order("booking_date", { ascending: false }).limit(1000),
+    db.from("bookings").select("*,resources(resource_name)").neq("booking_status","confirmed").order("created_at", { ascending: false }).limit(200),
     db.from("enquiries").select("*").order("created_at", { ascending: false }).limit(500),
     db.from("blocked_slots").select("*,resources(resource_name)").order("booking_date", { ascending: true }),
     db.from("pricing").select("resource_id,sport,start_time,end_time,rate,multi_hour_rate,shuttle_required,active,resources(resource_name)").eq("active",true)
   ]);
-  const err = bookings.error || enquiries.error || blocks.error || pricing.error; if (err) throw err;
-  currentBookings = bookings.data || []; currentEnquiries = enquiries.data || []; currentBlocks = blocks.data || []; currentPricing=pricing.data||[];
+  const err = bookings.error || attempts.error || enquiries.error || blocks.error || pricing.error; if (err) throw err;
+  currentBookings = [...(bookings.data || []), ...(attempts.data || [])]; currentEnquiries = enquiries.data || []; currentBlocks = blocks.data || []; currentPricing=pricing.data||[];
   renderCurrentPage(); updateUnread();
 }
 function subscribeRealtime() {
@@ -140,18 +141,18 @@ function bookingTable(rows, withActions = true) {
     <td><span class="mode-chip ${escapeHtml(b.booking_mode || "online")}">${escapeHtml(b.booking_mode || "online")}</span></td>
     <td><strong>${money(b.amount_paid)} / ${money(b.total_amount)}</strong><small>${escapeHtml(b.payment_method || "—")}</small></td>
     <td>${statusChip(b.payment_status)}</td><td>${statusChip(b.booking_status)}</td>
-    ${withActions ? `<td><button class="small-action" data-action="reschedule" data-id="${escapeHtml(b.id)}">Change time</button><button class="small-action" data-action="payment" data-id="${escapeHtml(b.id)}">Payment</button>${b.booking_status === "cancelled" ? "" : `<button class="small-action danger" data-action="cancel" data-id="${escapeHtml(b.id)}">Cancel</button>`}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    ${withActions && b.booking_status === "confirmed" ? `<td><button class="small-action" data-action="reschedule" data-id="${escapeHtml(b.id)}">Change time</button><button class="small-action" data-action="payment" data-id="${escapeHtml(b.id)}">Payment</button>${b.booking_status === "cancelled" ? "" : `<button class="small-action danger" data-action="cancel" data-id="${escapeHtml(b.id)}">Cancel</button>`}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 function renderOverview() {
-  const active = currentBookings.filter(b => !["cancelled", "expired"].includes(b.booking_status));
-  const today = currentBookings.filter(b => b.booking_date === todayISO && b.booking_status !== "cancelled");
+  const active = currentBookings.filter(b => b.booking_status === "confirmed");
+  const today = active.filter(b => b.booking_date === todayISO);
   const future = active.filter(b => b.booking_date >= todayISO).length;
-  const collected = currentBookings.reduce((n, b) => n + Number(b.amount_paid || 0), 0);
-  const pending = currentBookings.filter(b => ["pending", "unpaid"].includes(b.payment_status) && b.booking_status !== "cancelled").length;
+  const collected = active.reduce((n, b) => n + Number(b.amount_paid || 0), 0);
+  const pending = active.filter(b => ["pending", "unpaid"].includes(b.payment_status)).length;
   const unread = currentEnquiries.filter(e => e.status === "new").length;
-  const latest = [...currentBookings].sort((a, b) => `${b.booking_date}${b.start_time}`.localeCompare(`${a.booking_date}${a.start_time}`)).slice(0, 6);
+  const latest = [...active].sort((a, b) => `${b.booking_date}${b.start_time}`.localeCompare(`${a.booking_date}${a.start_time}`)).slice(0, 6);
   $("#overviewPage").innerHTML = `<div class="stats-grid">
-    <article class="stat-card"><span>Total bookings</span><strong>${currentBookings.length}</strong><small>All recorded reservations</small></article>
+    <article class="stat-card"><span>Total bookings</span><strong>${active.length}</strong><small>Confirmed reservations</small></article>
     <article class="stat-card"><span>Today's bookings</span><strong>${today.length}</strong><small>${dateFmt(todayISO)}</small></article>
     <article class="stat-card"><span>Upcoming</span><strong>${future}</strong><small>Active future reservations</small></article>
     <article class="stat-card"><span>Payments collected</span><strong>${money(collected)}</strong><small>${pending} bookings have a balance</small></article>
@@ -172,19 +173,22 @@ function bindBookingActions(root = document) {
 function renderBookings() {
   const dates = [...new Set(currentBookings.map(b => b.booking_date))].sort();
   $("#bookingsPage").innerHTML = `<div class="page-heading"><div><h3>All reservations</h3><p>Online and walk-in bookings share the physical resource calendar.</p></div><div class="button-row"><button class="primary" id="newWalkIn">+ ADD WALK-IN</button><button class="secondary" id="exportCsv">EXPORT CSV</button></div></div>
-    <div class="toolbar"><input id="bookingSearch" placeholder="Search name, reference, phone or email"><select id="bookingSport"><option value="">All sports</option><option>Football</option><option>Cricket</option><option>Badminton</option></select><select id="bookingMode"><option value="">All modes</option><option value="online">Online</option><option value="offline">Offline</option></select><select id="bookingPay"><option value="">All payment status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="unpaid">Unpaid</option><option value="failed">Failed</option></select><input id="bookingDate" type="date" aria-label="Filter by date"></div><div id="bookingTable"></div>`;
+    <div class="toolbar"><input id="bookingSearch" placeholder="Search name, reference, phone or email"><select id="bookingSport"><option value="">All sports</option><option>Football</option><option>Cricket</option><option>Badminton</option></select><select id="bookingMode"><option value="">All modes</option><option value="online">Online</option><option value="offline">Offline</option></select><select id="bookingStatusFilter" aria-label="Booking status"><option value="confirmed">Confirmed bookings</option><option value="pending">Pending attempts</option><option value="expired">Expired attempts</option><option value="cancelled">Cancelled bookings</option><option value="all">All records</option></select><select id="bookingPay"><option value="">All payment status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="unpaid">Unpaid</option><option value="failed">Failed</option></select><input id="bookingDate" type="date" aria-label="Filter by date"></div><div id="bookingTable"></div>`;
   $("#newWalkIn").onclick = openOffline; $("#exportCsv").onclick = exportBookings;
-  ["bookingSearch", "bookingSport", "bookingMode", "bookingPay", "bookingDate"].forEach(id => $(`#${id}`).addEventListener("input", filterBookings));
+  ["bookingSearch", "bookingSport", "bookingMode", "bookingStatusFilter", "bookingPay", "bookingDate"].forEach(id => $(`#${id}`).addEventListener("input", filterBookings));
   filterBookings();
 }
 function filterBookings() {
   const q = $("#bookingSearch").value.trim().toLowerCase(), sport = $("#bookingSport").value, mode = $("#bookingMode").value, pay = $("#bookingPay").value, date = $("#bookingDate").value;
-  const rows = currentBookings.filter(b => (!q || [b.booking_reference,b.customer_name,b.customer_phone,b.customer_email].some(v => String(v || "").toLowerCase().includes(q))) && (!sport || b.sport === sport) && (!mode || (b.booking_mode || "online") === mode) && (!pay || b.payment_status === pay) && (!date || b.booking_date === date));
+  const status = $("#bookingStatusFilter").value;
+  const rows = currentBookings.filter(b => (status === "all" || b.booking_status === status) && (!q || [b.booking_reference,b.customer_name,b.customer_phone,b.customer_email].some(v => String(v || "").toLowerCase().includes(q))) && (!sport || b.sport === sport) && (!mode || (b.booking_mode || "online") === mode) && (!pay || b.payment_status === pay) && (!date || b.booking_date === date));
   $("#bookingTable").innerHTML = bookingTable(rows); bindBookingActions($("#bookingTable"));
 }
 function exportBookings() {
   const cols = ["booking_reference","customer_name","customer_phone","customer_email","sport","resource","booking_date","start_time","end_time","duration","booking_mode","amount_paid","total_amount","payment_method","payment_status","booking_status"];
-  const csv = [cols.join(","), ...currentBookings.map(b => cols.map(k => `"${String(k === "resource" ? b.resources?.resource_name : b[k] ?? "").replaceAll('"','""')}"`).join(","))].join("\r\n");
+  const status = $("#bookingStatusFilter")?.value || "confirmed";
+  const rows = currentBookings.filter(b => status === "all" || b.booking_status === status);
+  const csv = [cols.join(","), ...rows.map(b => cols.map(k => `"${String(k === "resource" ? b.resources?.resource_name : b[k] ?? "").replaceAll('"','""')}"`).join(","))].join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `momenta-bookings-${todayISO}.csv`; a.click(); URL.revokeObjectURL(a.href);
 }
 
@@ -201,7 +205,7 @@ function renderSchedule() {
 }
 function renderDay() {
   const date = $("#calendarDate")?.value; if (!date) return;
-  const bookings = currentBookings.filter(b => b.booking_date === date && b.booking_status !== "cancelled").sort((a,b) => a.start_time.localeCompare(b.start_time));
+  const bookings = currentBookings.filter(b => b.booking_date === date && b.booking_status === "confirmed").sort((a,b) => a.start_time.localeCompare(b.start_time));
   const blocks = currentBlocks.filter(b => b.booking_date === date);
   const items = [...bookings.map(b => ({ start:b.start_time, text:`${b.sport} · ${b.customer_name} · ${b.booking_mode || "online"}`, sub:`${timeFmt(b.start_time)}–${timeFmt(b.end_time)} · ${b.resources?.resource_name === "shared_turf" ? "Shared Turf" : "Badminton Court"}`,status:b.payment_status })), ...blocks.map(b => ({start:b.start_time,text:b.resources?.resource_name === "shared_turf" ? "Shared Turf block" : "Badminton Court block",sub:`${timeFmt(b.start_time)}–${timeFmt(b.end_time)} · ${b.reason}`,status:"blocked"}))].sort((a,b)=>a.start.localeCompare(b.start));
   $("#dayCalendar").innerHTML = items.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>TIME</th><th>RESERVATION / BLOCK</th><th>STATUS</th></tr></thead><tbody>${items.map(x=>`<tr><td>${timeFmt(x.start)}</td><td>${escapeHtml(x.text)}<small>${escapeHtml(x.sub)}</small></td><td>${statusChip(x.status)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state">No reservations or blocks for ${dateFmt(date)}.</div>`;
@@ -333,3 +337,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sync
 window.addEventListener("focus", syncAdminDay);
 window.setInterval(syncAdminDay, 60000);
 for(const dialog of $$('dialog')) dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
+
+function refreshAdminDate(){const day=indiaToday();if(day!==todayISO){todayISO=day;if(db&& !$("#appView").hidden)renderCurrentPage();}}
+window.addEventListener("focus",refreshAdminDate);
+window.setInterval(refreshAdminDate,60000);

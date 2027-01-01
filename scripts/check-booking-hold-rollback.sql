@@ -32,3 +32,17 @@ begin
     raise notice 'Booking checks passed; test bookings rolled back';
   end;
 end $test$;
+
+-- A past slot must be rejected before a reservation is made.
+do $past$
+begin
+  begin
+    perform public.create_booking_hold(
+      'Booking test','0000000000','booking-test@example.invalid','Football',
+      (now() at time zone 'Asia/Kolkata')::date - 1,time '05:00',time '06:00',null,1099
+    );
+    raise exception 'A past booking was unexpectedly accepted';
+  exception when others then
+    if sqlerrm not like 'This time has already started%' then raise; end if;
+  end;
+end $past$;

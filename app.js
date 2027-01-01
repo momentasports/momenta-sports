@@ -24,21 +24,57 @@ function syncBookingDates(){
 syncBookingDates();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBookingDates()});
 window.addEventListener('focus',syncBookingDates);window.setInterval(syncBookingDates,60000);
-function paintSlots(){document.getElementById(`availabilityNotice`)?.remove();const box=$('#slotList');if(!state.resource||!state.date){box.innerHTML='<p class="placeholder">Choose your game options and a date to see times.</p>';return}const cfg=window.MOMENTA_CONFIG;if(!cfg||cfg.supabaseUrl.includes('YOUR_PROJECT_REF')||cfg.supabasePublishableKey.includes('YOUR_SUPABASE')){box.innerHTML='<p class="placeholder">Live availability is not connected yet. Configure Supabase to select a slot.</p>';return}box.innerHTML='';for(let h=5;h<24;h++){const b=document.createElement('button');b.className='slot';b.classList.toggle('selected',state.slots.includes(h));b.dataset.hour=h;b.textContent=`${fmtTime(h)} – ${fmtTime(h+1)}`;b.title=`₹${currentPrice(h).toLocaleString('en-IN')} for this hour · Checking live availability…`;b.disabled=true;b.onclick=()=>toggleSlot(h);box.append(b)}refreshAvailability();}
+const indiaClockFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
 function isoDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function indiaBookingClock(){
+ const p=Object.fromEntries(indiaClockFormat.formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return {date:p.year+'-'+p.month+'-'+p.day,hour:Number(p.hour)};
+}
+function slotHasStarted(date,hour){
+ if(!date)return true;
+ const now=indiaBookingClock(),day=isoDate(date);
+ return day<now.date||(day===now.date&&hour<=now.hour);
+}
+function paintSlots(){
+ $('#availabilityNotice')?.remove();
+ const box=$('#slotList');box.replaceChildren();
+ if(!state.resource||!state.date){box.innerHTML='<p class="placeholder">Choose a court and date to see available times.</p>';return}
+ const cfg=window.MOMENTA_CONFIG;
+ if(!cfg){box.innerHTML='<p class="placeholder">Live availability is temporarily unavailable.</p>';return}
+ for(let h=5;h<24;h++){
+  if(slotHasStarted(state.date,h))continue;
+  const b=document.createElement('button');b.type='button';b.className='slot';
+  b.classList.toggle('selected',state.slots.includes(h));b.dataset.hour=h;
+  b.textContent=fmtTime(h)+' – '+fmtTime(h+1);b.disabled=true;
+  b.title='Checking availability';b.onclick=()=>toggleSlot(h);box.append(b);
+ }
+ if(!box.children.length){box.innerHTML='<p class="placeholder">No remaining times today. Please choose a later date.</p>';return}
+ refreshAvailability();
+}
 async function refreshAvailability(){
  const cfg=window.MOMENTA_CONFIG;if(!cfg||!state.date||!state.resource)return;
  const seq=++availabilitySequence,date=isoDate(state.date),resource=state.resource;
  const current=()=>seq===availabilitySequence&&state.date&&isoDate(state.date)===date&&state.resource===resource;
  try{
-  const response=await fetch(`${cfg.supabaseUrl}/functions/v1/get-availability?date=${encodeURIComponent(date)}&resource=${encodeURIComponent(resource)}`,{headers:{apikey:cfg.supabasePublishableKey}});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not load availability');
+  const response=await fetch(cfg.supabaseUrl+'/functions/v1/get-availability?date='+encodeURIComponent(date)+'&resource='+encodeURIComponent(resource),{headers:{apikey:cfg.supabasePublishableKey}});
+  const result=await response.json();if(!response.ok)throw new Error('Availability unavailable');
   if(!current())return;
-  const busy=new Map();for(const row of result.unavailable||[])busy.set(Number(String(row.slot_start).slice(0,2)),row.status);
+  const busy=new Map((result.unavailable||[]).map(r=>[Number(String(r.slot_start).slice(0,2)),r.status]));
   $('#availabilityNotice')?.remove();
-  $$('.slot').forEach(b=>{const h=Number(b.dataset.hour),status=busy.get(h);b.disabled=Boolean(status);b.classList.toggle('unavailable',Boolean(status));b.classList.toggle('booked',status==='booked'||status==='blocked');b.classList.toggle('held',status==='held');b.title=status==='held'?'Temporarily unavailable — a booking hold is active':status==='blocked'?'Unavailable — resource blocked':status==='booked'?'Already booked':`Available · ₹${currentPrice(h).toLocaleString('en-IN')} for this hour`});
-  const remaining=state.slots.filter(h=>!busy.has(h));if(remaining.length!==state.slots.length){state.slots=remaining;$$('.slot').forEach(b=>b.classList.toggle('selected',remaining.includes(Number(b.dataset.hour))));updateSummary()}
- }catch(error){
+  $$('.slot').forEach(b=>{
+   const h=Number(b.dataset.hour),status=busy.get(h),started=slotHasStarted(state.date,h);
+   b.disabled=Boolean(status)||started;
+   b.classList.toggle('unavailable',Boolean(status)||started);
+   b.classList.toggle('booked',status==='booked'||status==='blocked');
+   b.classList.toggle('held',status==='held');
+   b.querySelector('.slot-status')?.remove();
+   const label=started?'Started':status==='held'?'In checkout':status==='blocked'?'Closed':status==='booked'?'Booked':'';
+   b.title=label||('Available · '+currentPrice(h).toLocaleString('en-IN')+' per hour');
+   if(label){const tag=document.createElement('small');tag.className='slot-status';tag.textContent=label;b.append(tag)}
+  });
+  const remaining=state.slots.filter(h=>!busy.has(h)&&!slotHasStarted(state.date,h));
+  if(remaining.length!==state.slots.length){state.slots=remaining;$$('.slot').forEach(b=>b.classList.toggle('selected',remaining.includes(Number(b.dataset.hour))));updateSummary()}
+ }catch{
   if(!current())return;
   $$('.slot').forEach(b=>{b.disabled=true;b.title='Live availability could not be loaded'});
   let notice=$('#availabilityNotice');if(!notice){notice=document.createElement('div');notice.id='availabilityNotice';notice.className='placeholder';$('#slotList').after(notice)}
@@ -46,12 +82,22 @@ async function refreshAvailability(){
   const retry=document.createElement('button');retry.type='button';retry.textContent='Try again';retry.onclick=()=>{notice.remove();refreshAvailability()};notice.append(retry);
  }
 }
+let renderedSlotHour=JSON.stringify(indiaBookingClock());
+function refreshBookingClock(){
+ syncBookingDates();
+ const key=JSON.stringify(indiaBookingClock());if(key===renderedSlotHour)return;
+ renderedSlotHour=key;
+ if(state.date){state.slots=state.slots.filter(h=>!slotHasStarted(state.date,h));paintSlots();updateSummary()}
+}
+window.addEventListener('focus',refreshBookingClock);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshBookingClock()});
+window.setInterval(refreshBookingClock,30000);
 async function connectAvailabilityRealtime(){const cfg=window.MOMENTA_CONFIG;if(!cfg||cfg.supabaseUrl.includes('YOUR_PROJECT_REF')||cfg.supabasePublishableKey.includes('YOUR_SUPABASE'))return;try{const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');publicRealtimeClient=createClient(cfg.supabaseUrl,cfg.supabasePublishableKey);publicRealtimeClient.channel('momenta-public-slot-updates').on('postgres_changes',{event:'*',schema:'public',table:'booking_slots'},()=>{if(state.resource&&state.date)refreshAvailability()}).subscribe();}catch(error){console.warn('Availability realtime did not connect; booking still checks the database before holding.',error)}}
 connectAvailabilityRealtime();
 // Poll even if the optional Realtime client cannot be loaded.
 window.setInterval(()=>{if(document.visibilityState==='visible'&&state.resource&&state.date&&$('.slot'))refreshAvailability()},20000);
 function fmtTime(h){const hour=h%24;return `${hour%12||12}:00 ${hour<12?'AM':'PM'}`}
-function toggleSlot(h){const arr=state.slots;const ix=arr.indexOf(h);if(ix!==-1)arr.splice(ix);else if(!arr.length)arr.push(h);else{const lo=Math.min(...arr),hi=Math.max(...arr);if(h===lo-1||h===hi+1)arr.push(h);else{arr.splice(0,arr.length,h)}}arr.sort((a,b)=>a-b);$$('.slot').forEach(b=>b.classList.toggle('selected',arr.includes(Number(b.dataset.hour))));updateSummary()}
+function toggleSlot(h){if(slotHasStarted(state.date,h)){paintSlots();return}const arr=state.slots;const ix=arr.indexOf(h);if(ix!==-1)arr.splice(ix);else if(!arr.length)arr.push(h);else{const lo=Math.min(...arr),hi=Math.max(...arr);if(h===lo-1||h===hi+1)arr.push(h);else{arr.splice(0,arr.length,h)}}arr.sort((a,b)=>a-b);$$('.slot').forEach(b=>b.classList.toggle('selected',arr.includes(Number(b.dataset.hour))));updateSummary()}
 $('#enquiryForm').onsubmit=async e=>{e.preventDefault();const status=$('#enquiryStatus'),cfg=window.MOMENTA_CONFIG;if(!cfg||cfg.supabaseUrl.includes('YOUR_PROJECT_REF')||cfg.supabasePublishableKey.includes('YOUR_SUPABASE')){status.textContent='Enquiry is not connected yet. Please contact Momenta directly.';return}const form=e.currentTarget,data=Object.fromEntries(new FormData(form).entries());const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='SENDING…';status.textContent='';try{const response=await fetch(`${cfg.supabaseUrl}/functions/v1/submit-enquiry`,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.supabasePublishableKey},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Enquiry could not be submitted.');status.textContent=`Thanks — your enquiry was sent. Reference: ${result.id}`;form.reset()}catch(error){status.textContent=error.message||'Enquiry could not be submitted. Please try again.'}finally{button.disabled=false;button.innerHTML='SEND ENQUIRY <span>↗</span>'}};
 function safeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function bindPackageEnquiries(){$$('.pkg-link').forEach(a=>{const msg=`Hello Momenta! I am interested in the ${a.dataset.package} monthly package. Please share more details.`;a.href=`https://wa.me/918084847375?text=${encodeURIComponent(msg)}`;a.target='_blank';a.rel='noreferrer'})}
