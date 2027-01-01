@@ -23,10 +23,12 @@ Deno.serve(async req=>{
   const hours=Array.from({length:(z-a)/3600},(_,i)=>a/3600+i);
   const quote=bookingPricing.quote({sport,hours,racket,shuttle:shuttle===true},prices??[]);
   const total=quote.total;
-  const {data:hold,error:holdError}=await supabase.rpc("create_booking_hold",{p_name:name,p_phone:phone,p_email:email,p_sport:sport,p_date:date,p_start:start,p_end:end,p_shuttle:shuttle??null,p_amount:total});if(holdError)throw holdError;
+  const {data:hold,error:holdError}=await supabase.rpc("create_booking_hold",{p_name:name,p_phone:phone,p_email:email,p_sport:sport,p_date:date,p_start:start,p_end:end,p_shuttle:shuttle??null,p_amount:total});
+  if(holdError){
+   if(holdError.message?.includes("selected slots"))throw new Error("This time is no longer available. Please select another slot.");
+   throw holdError;
+  }
   bookingId=hold?.[0]?.booking_id;if(!bookingId)throw new Error("Booking hold could not be created");
-  const {error:detailsError}=await supabase.from("bookings").update({racket_required:racket,price_breakdown:quote.lines}).eq("id",bookingId);
-  if(detailsError)throw detailsError;
   const keyId=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!keyId||!keySecret)throw new Error("Online payment is not configured yet");
   const auth=btoa(`${keyId}:${keySecret}`);const orderResp=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${auth}`,"Content-Type":"application/json"},body:JSON.stringify({amount:total*100,currency:"INR",receipt:hold[0].booking_reference,notes:{booking_id:bookingId,resource:resourceName}})});const order=await orderResp.json();if(!orderResp.ok)throw new Error(order?.error?.description||"Payment order could not be created");
   const {error:updateError}=await supabase.from("bookings").update({razorpay_order_id:order.id}).eq("id",bookingId);if(updateError)throw updateError;
